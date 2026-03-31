@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overtone Dashboard</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #080810;
+  color: #d0d0e0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  min-width: 820px;
+  padding: 18px 24px 30px;
+}
+
+h1 {
+  text-align: center;
+  font-size: 1.5rem;
+  letter-spacing: 6px;
+  color: #7eb8f7;
+  margin-bottom: 18px;
+  font-weight: 300;
+  text-transform: uppercase;
+}
+
+/* ── Controls ─────────────────────────────────────────────────────── */
+.controls {
+  background: #10101e;
+  border: 1px solid #1c1c30;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.label {
+  color: #555;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 5px;
+}
+
+/* Piano */
+.piano-wrap {
+  position: relative;
+  height: 72px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.key {
+  position: absolute;
+  cursor: pointer;
+  border-radius: 0 0 4px 4px;
+  transition: background 0.08s;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  font-size: 0.52rem;
+  font-weight: 600;
+}
+
+.key.white {
+  background: #ccd;
+  color: #888;
+  border: 1px solid #778;
+  z-index: 1;
+}
+.key.black {
+  background: #18181f;
+  color: #444;
+  border: 1px solid #000;
+  z-index: 2;
+}
+.key.white:hover  { background: #9bbde8; color: #fff; }
+.key.black:hover  { background: #3a6fa8; color: #adf; }
+/* selected colors are applied inline via JS (per-note color) */
+
+/* Selected note chips */
+.chips-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: default;
+}
+.chip-x {
+  cursor: pointer;
+  opacity: 0.6;
+  font-size: 0.75rem;
+  line-height: 1;
+  margin-left: 2px;
+}
+.chip-x:hover { opacity: 1; }
+.chips-hint { color: #2a2a40; font-style: italic; font-size: 0.8rem; }
+
+/* Octave + note display */
+select {
+  background: #12121e;
+  border: 1px solid #2a2a40;
+  color: #ccd;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* Play button */
+.btn-play {
+  padding: 10px 28px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.08s;
+  background: #2ecc71;
+  color: #000;
+}
+.btn-play:hover   { background: #27ae60; }
+.btn-play:active  { transform: scale(0.97); }
+.btn-play.playing { background: #e74c3c; }
+.btn-play.playing:hover { background: #c0392b; }
+
+/* Clear button */
+.btn-clear {
+  padding: 7px 14px;
+  border: 1px solid #2a2a40;
+  background: transparent;
+  color: #446;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.btn-clear:hover { border-color: #e74c3c55; color: #e74c3c; }
+
+/* Waveform buttons */
+.wf-row { display: flex; gap: 6px; }
+.wf-btn {
+  padding: 6px 13px;
+  border: 1px solid #2a2a40;
+  background: #12121e;
+  color: #556;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: all 0.12s;
+}
+.wf-btn:hover  { border-color: #7eb8f7; color: #9cc; }
+.wf-btn.active { background: #7eb8f720; border-color: #7eb8f7; color: #7eb8f7; }
+
+/* Volume */
+input[type=range] {
+  -webkit-appearance: none;
+  height: 4px;
+  background: #2a2a40;
+  border-radius: 2px;
+  outline: none;
+  width: 110px;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: #7eb8f7;
+  cursor: pointer;
+}
+
+/* ── Spectrum ─────────────────────────────────────────────────────── */
+.spectrum-section {
+  background: #04040c;
+  border: 1px solid #10101e;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.sec-title {
+  font-size: 0.65rem;
+  color: #333;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+#specCanvas {
+  display: block;
+  width: 100%;
+  height: 260px;
+  border-radius: 4px;
+}
+
+/* ── Bottom panels ────────────────────────────────────────────────── */
+.bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.panel {
+  background: #10101e;
+  border: 1px solid #1c1c30;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+/* Badges */
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  min-height: 56px;
+  align-items: flex-start;
+}
+.badge {
+  padding: 7px 12px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 64px;
+  flex-shrink: 0;
+}
+.badge .b-note { font-size: 1rem; font-weight: 700; }
+.badge .b-hz   { font-size: 0.65rem; opacity: 0.75; }
+.badge .b-info { font-size: 0.62rem; opacity: 0.65; }
+
+.idle { color: #2a2a40; font-style: italic; font-size: 0.85rem; padding: 12px 0; }
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.82rem; }
+th {
+  color: #334;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid #1c1c30;
+}
+td { padding: 5px 8px; border-bottom: 1px solid #14142a; }
+tr:last-child td { border-bottom: none; }
+.hn { font-weight: 700; font-size: 0.88rem; }
+.bar-cell { display: flex; align-items: center; gap: 6px; }
+.db-bar { height: 5px; border-radius: 2px; min-width: 3px; }
+
+/* Root note swatch in table */
+.root-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+</style>
+</head>
+<body>
+
+<h1>◈ Overtone Dashboard</h1>
+
+<div class="controls">
+  <!-- Row 1: piano + octave + play -->
+  <div class="row">
+    <div>
+      <div class="label">Notes <span style="color:#2a2a50;font-size:0.65rem;letter-spacing:0">(click to toggle)</span></div>
+      <div id="pianoWrap" class="piano-wrap"></div>
+    </div>
+    <div>
+      <div class="label">Octave</div>
+      <select id="octSel">
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4" selected>4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+      </select>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:16px;">
+      <button class="btn-clear" id="clearBtn">Clear All</button>
+      <button class="btn-play" id="playBtn">▶ PLAY</button>
+    </div>
+  </div>
+
+  <!-- Row 2: selected note chips -->
+  <div class="row">
+    <div style="flex:1;">
+      <div class="label">Selected Notes</div>
+      <div class="chips-row" id="chipsRow" style="margin-top:5px;">
+        <span class="chips-hint">Click piano keys to add notes</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 3: waveform + volume -->
+  <div class="row">
+    <div>
+      <div class="label">Waveform</div>
+      <div class="wf-row" id="wfRow" style="margin-top:5px;">
+        <button class="wf-btn" data-w="sine">Sine</button>
+        <button class="wf-btn" data-w="triangle">Triangle</button>
+        <button class="wf-btn active" data-w="sawtooth">Sawtooth</button>
+        <button class="wf-btn" data-w="square">Square</button>
+      </div>
+    </div>
+    <div>
+      <div class="label">Master Volume</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:5px;">
+        <span style="font-size:0.75rem;color:#334">min</span>
+        <input type="range" id="volSlider" min="0" max="1" step="0.01" value="0.35">
+        <span style="font-size:0.75rem;color:#556">max</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Spectrum -->
+<div class="spectrum-section">
+  <div class="sec-title">FFT Spectrum — Log Scale 20 Hz → 20 kHz</div>
+  <canvas id="specCanvas"></canvas>
+</div>
+
+<!-- Overtone breakdown -->
+<div class="bottom">
+  <div class="panel">
+    <div class="sec-title">Top 5 Peaks</div>
+    <div class="badges" id="badges"><span class="idle">Play notes to see overtones</span></div>
+  </div>
+  <div class="panel">
+    <div class="sec-title">Harmonic Series</div>
+    <table>
+      <thead><tr>
+        <th>Root</th><th>#</th><th>Freq</th><th>Note</th><th>Level</th>
+      </tr></thead>
+      <tbody id="htbody"><tr><td colspan="5" class="idle">—</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ─── Constants ──────────────────────────────────────────────────────────────
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+// Colors assigned per selected note (not per harmonic)
+const NOTE_COLORS = [
+  '#f7c948','#7eb8f7','#2ecc71','#e67e22','#9b59b6',
+  '#1abc9c','#e74c3c','#f39c12','#3498db','#16a085',
+  '#fd79a8','#a29bfe',
+];
+
+// H_COLORS for harmonic # within a note (brightness falloff)
+function harmonicAlpha(n) {
+  return Math.max(0.3, 1 - (n - 1) * 0.07);
+}
+
+const PIANO_LAYOUT = [
+  ['C',false,0],['C#',true,0],['D',false,1],['D#',true,1],['E',false,2],
+  ['F',false,3],['F#',true,3],['G',false,4],['G#',true,4],['A',false,5],['A#',true,5],['B',false,6],
+];
+const WW = 28, WH = 72, BW = 17, BH = 44;
+
+// ─── State ───────────────────────────────────────────────────────────────────
+// selNotes: Map<"NOTE-OCT", {note, oct, freq, color, colorIdx}>
+const selNotes = new Map();
+let colorCounter = 0;
+let curOct   = 4;
+let waveform = 'sawtooth';
+let playing  = false;
+
+let audioCtx = null;
+let analyser = null;
+let masterGain = null;
+// oscs: Map<"NOTE-OCT", {osc, perGain}>
+const oscs = new Map();
+
+// ─── Note math ───────────────────────────────────────────────────────────────
+function noteToMidi(note, oct) { return (oct + 1) * 12 + NOTES.indexOf(note); }
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function freqToNote(f) {
+  if (f <= 0) return '?';
+  const m = Math.round(69 + 12 * Math.log2(f / 440));
+  return NOTES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+}
+function noteKey(note, oct) { return `${note}-${oct}`; }
+
+// ─── Audio context ───────────────────────────────────────────────────────────
+function ensureCtx() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 8192;
+  analyser.smoothingTimeConstant = 0.8;
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = +document.getElementById('volSlider').value;
+  masterGain.connect(analyser);
+  analyser.connect(audioCtx.destination);
+}
+
+function rebalanceGain() {
+  if (!masterGain) return;
+  // Scale per-osc gain so total doesn't clip
+  const n = Math.max(1, oscs.size);
+  oscs.forEach(({ perGain }) => {
+    perGain.gain.value = 0.8 / n;
+  });
+}
+
+function addOsc(key, freq) {
+  if (!audioCtx || oscs.has(key)) return;
+  const perGain = audioCtx.createGain();
+  perGain.gain.value = 0.8 / Math.max(1, oscs.size + 1);
+  const osc = audioCtx.createOscillator();
+  osc.type = waveform;
+  osc.frequency.value = freq;
+  osc.connect(perGain);
+  perGain.connect(masterGain);
+  osc.start();
+  oscs.set(key, { osc, perGain });
+  rebalanceGain();
+}
+
+function removeOsc(key) {
+  const entry = oscs.get(key);
+  if (!entry) return;
+  entry.osc.stop();
+  entry.osc.disconnect();
+  entry.perGain.disconnect();
+  oscs.delete(key);
+  rebalanceGain();
+}
+
+function startAllOscs() {
+  ensureCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  selNotes.forEach(({ freq }, key) => addOsc(key, freq));
+}
+
+function stopAllOscs() {
+  oscs.forEach((_, key) => removeOsc(key));
+}
+
+function syncOscs() {
+  // Add missing
+  selNotes.forEach(({ freq }, key) => {
+    if (!oscs.has(key)) addOsc(key, freq);
+  });
+  // Remove stale
+  oscs.forEach((_, key) => {
+    if (!selNotes.has(key)) removeOsc(key);
+  });
+}
+
+// Update waveform type on all running oscs
+function applyWaveform() {
+  oscs.forEach(({ osc }) => { osc.type = waveform; });
+}
+
+// ─── Piano ───────────────────────────────────────────────────────────────────
+function buildPiano() {
+  const wrap = document.getElementById('pianoWrap');
+  wrap.innerHTML = '';
+  wrap.style.width  = (7 * (WW + 2) - 2) + 'px';
+  wrap.style.height = WH + 'px';
+
+  PIANO_LAYOUT.forEach(([note, isBlack, wi]) => {
+    const el = document.createElement('div');
+    el.className = 'key ' + (isBlack ? 'black' : 'white');
+    el.dataset.note = note;
+
+    if (!isBlack) {
+      el.style.left   = wi * (WW + 2) + 'px';
+      el.style.width  = WW + 'px';
+      el.style.height = WH + 'px';
+      el.textContent  = note;
+    } else {
+      el.style.left   = (wi * (WW + 2) + WW - Math.floor(BW / 2) + 1) + 'px';
+      el.style.width  = BW + 'px';
+      el.style.height = BH + 'px';
+    }
+
+    el.addEventListener('click', () => toggleNote(note, curOct));
+    wrap.appendChild(el);
+  });
+  highlightPiano();
+}
+
+function highlightPiano() {
+  document.querySelectorAll('.key').forEach(el => {
+    const note = el.dataset.note;
+    const key  = noteKey(note, curOct);
+    const info = selNotes.get(key);
+    const isBlack = el.classList.contains('black');
+
+    if (info) {
+      el.style.background = info.color;
+      el.style.color      = '#fff';
+      el.style.borderColor = info.color;
+    } else {
+      el.style.background  = isBlack ? '' : '';
+      el.style.color       = '';
+      el.style.borderColor = '';
+      el.classList.remove('selected');
+    }
+  });
+}
+
+// ─── Note selection ───────────────────────────────────────────────────────────
+function toggleNote(note, oct) {
+  const key = noteKey(note, oct);
+  if (selNotes.has(key)) {
+    selNotes.delete(key);
+    if (playing) removeOsc(key);
+  } else {
+    const colorIdx = colorCounter % NOTE_COLORS.length;
+    colorCounter++;
+    const freq = midiToFreq(noteToMidi(note, oct));
+    selNotes.set(key, { note, oct, freq, color: NOTE_COLORS[colorIdx], colorIdx });
+    if (playing) addOsc(key, freq);
+  }
+  refreshUI();
+}
+
+function clearAll() {
+  selNotes.forEach((_, key) => { if (playing) removeOsc(key); });
+  selNotes.clear();
+  refreshUI();
+}
+
+function refreshUI() {
+  highlightPiano();
+  renderChips();
+}
+
+function renderChips() {
+  const row = document.getElementById('chipsRow');
+  row.innerHTML = '';
+  if (selNotes.size === 0) {
+    row.innerHTML = '<span class="chips-hint">Click piano keys to add notes</span>';
+    return;
+  }
+  // Sort by frequency
+  const sorted = [...selNotes.entries()].sort((a, b) => a[1].freq - b[1].freq);
+  sorted.forEach(([key, info]) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.style.cssText = `background:${info.color}22; border:1.5px solid ${info.color}; color:${info.color};`;
+    chip.innerHTML =
+      `<span>${info.note}${info.oct}</span>` +
+      `<span style="color:#888;font-size:0.7rem;font-weight:400">${info.freq.toFixed(1)}Hz</span>` +
+      `<span class="chip-x" data-key="${key}">✕</span>`;
+    row.appendChild(chip);
+  });
+
+  row.querySelectorAll('.chip-x').forEach(x => {
+    x.addEventListener('click', () => {
+      const key = x.dataset.key;
+      selNotes.delete(key);
+      if (playing) removeOsc(key);
+      refreshUI();
+    });
+  });
+}
+
+// ─── Controls ─────────────────────────────────────────────────────────────────
+document.getElementById('octSel').addEventListener('change', e => {
+  curOct = +e.target.value;
+  highlightPiano();
+});
+
+document.getElementById('clearBtn').addEventListener('click', clearAll);
+
+document.getElementById('wfRow').addEventListener('click', e => {
+  const btn = e.target.closest('.wf-btn');
+  if (!btn) return;
+  document.querySelectorAll('.wf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  waveform = btn.dataset.w;
+  applyWaveform();
+});
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  const btn = document.getElementById('playBtn');
+  if (!playing) {
+    if (selNotes.size === 0) return; // nothing to play
+    startAllOscs();
+    playing = true;
+    btn.textContent = '■ STOP';
+    btn.classList.add('playing');
+  } else {
+    stopAllOscs();
+    playing = false;
+    btn.textContent = '▶ PLAY';
+    btn.classList.remove('playing');
+  }
+});
+
+document.getElementById('volSlider').addEventListener('input', e => {
+  if (masterGain) masterGain.gain.value = +e.target.value;
+});
+
+// ─── Canvas ───────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('specCanvas');
+const cx     = canvas.getContext('2d');
+let cW = 0, cH = 0;
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr  = window.devicePixelRatio || 1;
+  cW = rect.width;
+  cH = rect.height;
+  canvas.width  = cW * dpr;
+  canvas.height = cH * dpr;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+
+const LOG_MIN = Math.log10(20);
+const LOG_MAX = Math.log10(20000);
+function hzToX(hz, plotW, padL) {
+  return padL + ((Math.log10(Math.max(hz, 20)) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * plotW;
+}
+
+// ─── Overtone detection ───────────────────────────────────────────────────────
+function findPeaks(data, threshold = -60) {
+  const peaks = [];
+  for (let i = 1; i < data.length - 1; i++) {
+    if (data[i] > threshold && data[i] >= data[i-1] && data[i] >= data[i+1]) {
+      peaks.push({ bin: i, db: data[i] });
+    }
+  }
+  return peaks;
+}
+
+function detectHarmonics(peaks, binHz, rootFreq) {
+  const TOLERANCE = 0.05;
+  const harmonics = [];
+  for (let n = 1; n <= 16; n++) {
+    const ideal = rootFreq * n;
+    if (ideal > 20000) break;
+    let best = null, bestDiff = Infinity;
+    for (const p of peaks) {
+      const pFreq = p.bin * binHz;
+      const d = Math.abs(pFreq - ideal);
+      if (d < ideal * TOLERANCE && d < bestDiff) { best = p; bestDiff = d; }
+    }
+    harmonics.push({
+      n,
+      idealFreq: ideal,
+      measFreq:  best ? best.bin * binHz : ideal,
+      db:        best ? best.db : null,
+      note:      freqToNote(ideal),
+      found:     !!best,
+    });
+  }
+  return harmonics;
+}
+
+// ─── Draw ─────────────────────────────────────────────────────────────────────
+function drawSpectrum() {
+  const W = cW, H = cH;
+  cx.clearRect(0, 0, W, H);
+  cx.fillStyle = '#04040c';
+  cx.fillRect(0, 0, W, H);
+
+  const PL = 46, PR = 12, PT = 16, PB = 34;
+  const pW = W - PL - PR, pH = H - PT - PB;
+  const DB_MIN = -120, DB_MAX = 0;
+  function dbToY(db) { return PT + pH * (1 - (db - DB_MIN) / (DB_MAX - DB_MIN)); }
+
+  // Grid
+  const FGRID = [20,31.5,63,125,250,500,1000,2000,4000,8000,16000,20000];
+  const FLBL  = ['20','31','63','125','250','500','1k','2k','4k','8k','16k','20k'];
+  FGRID.forEach((f, i) => {
+    const x = hzToX(f, pW, PL);
+    cx.strokeStyle = '#0e0e1e'; cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(x, PT); cx.lineTo(x, PT+pH); cx.stroke();
+    cx.fillStyle = '#333'; cx.font = '9px monospace'; cx.textAlign = 'center';
+    cx.fillText(FLBL[i], x, PT+pH+16);
+  });
+  [-20,-40,-60,-80,-100].forEach(db => {
+    const y = dbToY(db);
+    cx.strokeStyle = '#0e0e1e'; cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(PL, y); cx.lineTo(PL+pW, y); cx.stroke();
+    cx.fillStyle = '#333'; cx.font = '9px monospace'; cx.textAlign = 'right';
+    cx.fillText(db, PL-5, y+3);
+  });
+  cx.strokeStyle = '#1c1c30'; cx.lineWidth = 1;
+  cx.strokeRect(PL, PT, pW, pH);
+
+  if (!analyser || !playing || selNotes.size === 0) {
+    cx.fillStyle = '#1a1a30'; cx.font = '13px monospace'; cx.textAlign = 'center';
+    cx.fillText(
+      selNotes.size === 0 ? 'Select notes and press PLAY' : 'Press PLAY to see the spectrum',
+      PL + pW / 2, PT + pH / 2
+    );
+    return null;
+  }
+
+  const bufLen   = analyser.frequencyBinCount;
+  const data     = new Float32Array(bufLen);
+  analyser.getFloatFrequencyData(data);
+  const binHz    = audioCtx.sampleRate / analyser.fftSize;
+
+  // Spectrum fill
+  cx.beginPath();
+  for (let px = 0; px <= pW; px++) {
+    const f  = Math.pow(10, LOG_MIN + (px / pW) * (LOG_MAX - LOG_MIN));
+    const b  = Math.round(f / binHz);
+    const db = (b >= 0 && b < bufLen) ? data[b] : DB_MIN;
+    const y  = dbToY(Math.max(db, DB_MIN));
+    px === 0 ? cx.moveTo(PL+px, y) : cx.lineTo(PL+px, y);
+  }
+  cx.lineTo(PL+pW, PT+pH); cx.lineTo(PL, PT+pH); cx.closePath();
+  const grad = cx.createLinearGradient(0, PT, 0, PT+pH);
+  grad.addColorStop(0, '#3a8fd880'); grad.addColorStop(0.5, '#2a5f8840'); grad.addColorStop(1, '#0d1a2a20');
+  cx.fillStyle = grad; cx.fill();
+
+  // Spectrum line
+  cx.beginPath(); cx.strokeStyle = '#4a9fd8'; cx.lineWidth = 1.2;
+  for (let px = 0; px <= pW; px++) {
+    const f  = Math.pow(10, LOG_MIN + (px / pW) * (LOG_MAX - LOG_MIN));
+    const b  = Math.round(f / binHz);
+    const db = (b >= 0 && b < bufLen) ? data[b] : DB_MIN;
+    const y  = dbToY(Math.max(db, DB_MIN));
+    px === 0 ? cx.moveTo(PL+px, y) : cx.lineTo(PL+px, y);
+  }
+  cx.stroke();
+
+  // Detect harmonics for each selected note
+  const peaks = findPeaks(data);
+  const allHarmonics = []; // {harmonic, noteInfo}
+
+  selNotes.forEach(noteInfo => {
+    const harms = detectHarmonics(peaks, binHz, noteInfo.freq);
+    harms.forEach(h => allHarmonics.push({ h, noteInfo }));
+  });
+
+  // Draw markers — group by note color
+  allHarmonics.forEach(({ h, noteInfo }) => {
+    if (!h.found) return;
+    const x   = hzToX(h.measFreq, pW, PL);
+    const y   = dbToY(Math.max(h.db, DB_MIN));
+    const col = noteInfo.color;
+    const alpha = harmonicAlpha(h.n);
+
+    cx.save();
+    cx.globalAlpha = alpha;
+    cx.strokeStyle = col;
+    cx.lineWidth   = 1.5;
+    cx.setLineDash([3, 4]);
+    cx.beginPath(); cx.moveTo(x, PT+pH); cx.lineTo(x, y-4); cx.stroke();
+    cx.restore();
+
+    cx.globalAlpha = alpha;
+    cx.beginPath();
+    cx.arc(x, y, h.n === 1 ? 4 : 3, 0, Math.PI * 2);
+    cx.fillStyle = col;
+    cx.fill();
+    cx.globalAlpha = 1;
+
+    cx.fillStyle = col;
+    cx.font = `bold ${h.n === 1 ? 10 : 9}px monospace`;
+    cx.textAlign = 'center';
+    cx.globalAlpha = alpha;
+    const lx = Math.max(PL+12, Math.min(PL+pW-12, x));
+    cx.fillText('H'+h.n, lx, Math.max(PT+11, y-8));
+    cx.globalAlpha = 1;
+  });
+
+  return { allHarmonics, data, binHz };
+}
+
+// ─── Overtone UI ──────────────────────────────────────────────────────────────
+let lastUIUpdate = 0;
+
+function updateOvertoneUI({ allHarmonics }) {
+  // Badges: top 5 found peaks across all notes, by dB
+  const found = allHarmonics.filter(({ h }) => h.found && h.db !== null);
+  const top5  = [...found].sort((a, b) => b.h.db - a.h.db).slice(0, 5);
+
+  const badgeEl = document.getElementById('badges');
+  if (top5.length === 0) {
+    badgeEl.innerHTML = '<span class="idle">No overtones detected above threshold</span>';
+  } else {
+    badgeEl.innerHTML = '';
+    top5.forEach(({ h, noteInfo }) => {
+      const col  = noteInfo.color;
+      const fStr = h.measFreq < 1000
+        ? h.measFreq.toFixed(1) + ' Hz'
+        : (h.measFreq / 1000).toFixed(2) + ' kHz';
+      const d = document.createElement('div');
+      d.className = 'badge';
+      d.style.cssText = `background:${col}1a; border:1.5px solid ${col}; color:${col};`;
+      d.innerHTML =
+        `<span class="b-note">${h.note}</span>` +
+        `<span class="b-hz">${fStr}</span>` +
+        `<span class="b-info">H${h.n} of ${noteInfo.note}${noteInfo.oct} · ${h.db.toFixed(1)} dB</span>`;
+      badgeEl.appendChild(d);
+    });
+  }
+
+  // Table: per-note harmonic series, sorted by note freq then harmonic #
+  const tbody = document.getElementById('htbody');
+  const rows  = found
+    .sort((a, b) => a.noteInfo.freq - b.noteInfo.freq || a.h.n - b.h.n)
+    .slice(0, 12);
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="idle">—</td></tr>';
+    return;
+  }
+  tbody.innerHTML = '';
+  rows.forEach(({ h, noteInfo }) => {
+    const col  = noteInfo.color;
+    const fStr = h.measFreq < 1000
+      ? h.measFreq.toFixed(1)
+      : (h.measFreq / 1000).toFixed(2) + 'k';
+    const barW = Math.max(4, Math.round(((h.db + 120) / 120) * 60));
+    const tr   = document.createElement('tr');
+    tr.innerHTML =
+      `<td><span class="root-dot" style="background:${col}"></span><span style="color:${col};font-size:0.78rem;font-weight:600">${noteInfo.note}${noteInfo.oct}</span></td>` +
+      `<td><span class="hn" style="color:${col}">H${h.n}</span></td>` +
+      `<td style="font-family:monospace;color:#8a8aaa">${fStr}</td>` +
+      `<td style="color:${col};font-weight:600">${h.note}</td>` +
+      `<td><div class="bar-cell">` +
+        `<div class="db-bar" style="width:${barW}px;background:${col}"></div>` +
+        `<span style="font-family:monospace;font-size:0.75rem;color:#445">${h.db.toFixed(1)}</span>` +
+      `</div></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ─── Animation loop ───────────────────────────────────────────────────────────
+function loop(ts) {
+  const result = drawSpectrum();
+  if (result && ts - lastUIUpdate > 120) {
+    updateOvertoneUI(result);
+    lastUIUpdate = ts;
+  }
+  requestAnimationFrame(loop);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildPiano();
+resizeCanvas();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
